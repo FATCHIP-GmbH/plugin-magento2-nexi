@@ -45,6 +45,7 @@ class Breakout extends \Magento\Framework\View\Element\Template
     public function getBreakoutUrl()
     {
         $path = 'checkout/cart'; // error fallback
+        $params = [];
         if ($this->getRequest()->getParam('status') == 'success') {
             $path = ComputopConfig::ROUTE_NAME.'/onepage/returned';
         }
@@ -54,7 +55,12 @@ class Breakout extends \Magento\Framework\View\Element\Template
         if ($this->getRequest()->getParam('status') == 'cancel') {
             $path = ComputopConfig::ROUTE_NAME.'/onepage/cancel';
         }
-        return $this->urlBuilder->getUrl($path);
+
+        $token = (string)$this->getRequest()->getParam('ct');
+        if ($path !== ComputopConfig::ROUTE_NAME.'/onepage/returned' && preg_match('/^[0-9a-f]{32}$/', $token) === 1) {
+            $params['ct'] = $token;
+        }
+        return $this->urlBuilder->getUrl($path, $params);
     }
 
     /**
@@ -77,7 +83,11 @@ class Breakout extends \Magento\Framework\View\Element\Template
      */
     public function getDataParam()
     {
-        return $this->getRequest()->getParam('Data');
+        $data = (string)$this->getRequest()->getParam('Data');
+        if (preg_match('/^[0-9a-fA-F-]+$/', $data) !== 1) { // hex string, AES format has a "-" between IV and data
+            return '';
+        }
+        return $data;
     }
 
     /**
@@ -87,6 +97,10 @@ class Breakout extends \Magento\Framework\View\Element\Template
      */
     public function getLenParam()
     {
-        return $this->getRequest()->getParam('Len');
+        $len = (string)$this->getRequest()->getParam('Len');
+        if (ctype_digit($len) === false) {
+            return '';
+        }
+        return $len;
     }
 }

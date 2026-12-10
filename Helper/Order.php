@@ -3,6 +3,7 @@
 namespace Fatchip\Nexi\Helper;
 
 use Fatchip\Nexi\Model\ComputopConfig;
+use Fatchip\Nexi\Model\Method\BaseMethod;
 use Fatchip\Nexi\Model\Method\PayPal;
 use Fatchip\Nexi\Model\Method\ServerToServerPayment;
 use Fatchip\Nexi\Model\Source\CaptureMethods;
@@ -98,6 +99,50 @@ class Order extends Base
             $incrementId = $this->apiHelper->removePrefixSuffix($transId);
         }
         return $this->getOrderByIncrementId($incrementId);
+    }
+
+    /**
+     * Checks if a notify may change the given order
+     *
+     * @param  CoreOrder $order
+     * @return bool
+     */
+    public function isNotifyApplicable(CoreOrder $order)
+    {
+        if (!$order->getPayment()->getMethodInstance() instanceof BaseMethod) {
+            return false;
+        }
+
+        if (in_array($order->getState(), [CoreOrder::STATE_CANCELED, CoreOrder::STATE_CLOSED])) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * A successful payment can arrive after the order was canceled (e.g. by the cronjob for expired orders)
+     * The order stays canceled, the comment shows the merchant that the payment has to be checked
+     *
+     * @param  CoreOrder $order
+     * @param  array     $response
+     * @return void
+     */
+    public function addPaymentAfterCancelComment(CoreOrder $order, $response)
+    {
+        if ($order->getState() !== CoreOrder::STATE_CANCELED) {
+            return;
+        }
+
+        if (!in_array(strtoupper($response['Status'] ?? ''), ['OK', 'AUTHORIZED'], true)) {
+            return;
+        }
+
+        $order->addCommentToStatusHistory(__(
+            'Nexi: Payment received for the canceled order (Status: %1, PayID: %2). Please check the payment in the Nexi backend.',
+            $response['Status'],
+            $response['PayID'] ?? ''
+        ));
+        $order->save();
     }
 
     /**

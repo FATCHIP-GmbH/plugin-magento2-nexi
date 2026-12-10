@@ -22,6 +22,13 @@
                 <field id="service">ppro</field>
             </depends>
         </field>
+        <field id="test_mode" translate="label" type="select" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>Test Mode</label>
+            <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+            <depends>
+                <field id="service">direct</field>
+            </depends>
+        </field>
         <field id="instructions" translate="label" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
             <label>Instructions</label>
             <config_path>payment/computop_przelewy24/instructions</config_path>

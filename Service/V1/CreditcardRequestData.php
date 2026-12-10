@@ -9,6 +9,7 @@ use Fatchip\Nexi\Service\V1\Data\CreditcardRequestDataResponse;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\App\RequestInterface;
 use Fatchip\Nexi\Model\Api\Request\Authorization;
+use Fatchip\Nexi\Helper\Environment;
 
 class CreditcardRequestData implements CreditcardRequestDataInterface
 {
@@ -37,23 +38,31 @@ class CreditcardRequestData implements CreditcardRequestDataInterface
     protected $authRequest;
 
     /**
+     * @var Environment
+     */
+    protected $environmentHelper;
+
+    /**
      * Constructor.
      *
      * @param CreditcardRequestDataResponseInterfaceFactory $responseFactory
      * @param Session                                       $checkoutSession
      * @param RequestInterface                              $request
      * @param Authorization                                 $authRequest
+     * @param Environment                                   $environmentHelper
      */
     public function __construct(
         CreditcardRequestDataResponseInterfaceFactory $responseFactory,
         Session $checkoutSession,
         RequestInterface $request,
-        Authorization $authRequest
+        Authorization $authRequest,
+        Environment $environmentHelper
     ) {
         $this->responseFactory = $responseFactory;
         $this->checkoutSession = $checkoutSession;
         $this->request = $request;
         $this->authRequest = $authRequest;
+        $this->environmentHelper = $environmentHelper;
     }
 
     /**
@@ -75,11 +84,22 @@ class CreditcardRequestData implements CreditcardRequestDataInterface
             'screenWidth' => (int)$screenWidth,
             'timeZoneOffset' => (string)$timeZoneOffset,
             'acceptHeaders' => $this->request->getHeader('accept'),
-            'ipAddress' => $this->request->getClientIp(),
+            'ipAddress' => $this->environmentHelper->getRemoteIp(), // proxy headers are only used if the proxy mode is enabled
             'language' => array_shift($lang),
             'userAgent' => $this->request->getHeader('user-agent'),
         ];
         return $this->authRequest->getApiHelper()->encodeArray($browserInfoParams);
+    }
+
+    /**
+     * Only orders that are not paid yet get request data
+     *
+     * @param  \Magento\Sales\Model\Order $order
+     * @return bool
+     */
+    protected function isPaymentPending($order)
+    {
+        return in_array($order->getState(), [\Magento\Sales\Model\Order::STATE_NEW, \Magento\Sales\Model\Order::STATE_PENDING_PAYMENT], true);
     }
 
     /**
@@ -100,8 +120,7 @@ class CreditcardRequestData implements CreditcardRequestDataInterface
 
         $order = $this->checkoutSession->getLastRealOrder();
         $payment = $order->getPayment();
-        $methodInstance = $payment->getMethodInstance();
-        if ($payment && $methodInstance instanceof Creditcard) {
+        if ($order->getId() && $payment && $payment->getMethodInstance() instanceof Creditcard && $this->isPaymentPending($order)) {
             $browserInfo = $this->getBrowserInfo($javaEnabled, $screenHeight, $screenWidth, $colorDepth, $timeZoneOffset);
 
             $this->authRequest->addParameter('browserInfo', $browserInfo);

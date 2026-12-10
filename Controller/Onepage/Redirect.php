@@ -53,7 +53,12 @@ class Redirect extends \Magento\Framework\App\Action\Action
                 if ($methodInstance instanceof RedirectNoOrder) {
                     $this->checkoutSession->setComputopQuoteComparisonString($this->checkoutHelper->getQuoteComparisonString($quote));
                     $this->checkoutSession->setComputopRedirectNoOrder(true);
-                    $this->checkoutSession->setComputopEasyCreditDob($this->getRequest()->getParam('dob'));
+                    $dateOfBirth = null;
+                    $dobTime = strtotime((string)$this->getRequest()->getParam('dob'));
+                    if ($dobTime !== false) {
+                        $dateOfBirth = date('Y-m-d', $dobTime);
+                    }
+                    $this->checkoutSession->setComputopEasyCreditDob($dateOfBirth);
 
                     $redirectUrl = $methodInstance->getAuthRequestFromQuote();
                 }

@@ -190,6 +190,7 @@ abstract class Base extends ServerToServerPayment
         $currency = $orderOrInvoice->getOrderCurrencyCode();
 
         $taxRate = 0;
+        $itemsTotal = 0;
 
         $orderItems = $orderOrInvoice->getItems();
         foreach ($orderItems as $orderItem) {
@@ -198,6 +199,7 @@ abstract class Base extends ServerToServerPayment
                 if ($itemTaxRate > $taxRate) {
                     $taxRate = $itemTaxRate;
                 }
+                $itemsTotal += $orderItem->getPriceInclTax() * $this->getItemQty($orderItem);
                 $items[] = $this->getBasketItem(
                     $orderItem->getSku(),
                     $orderItem->getName(),
@@ -215,10 +217,14 @@ abstract class Base extends ServerToServerPayment
                 $name = (string)__('Coupon').' - '.$orderOrInvoice->getCouponCode();
             }
 
+            // The discount amount is without tax when the discount is applied on prices excluding tax
+            // The basket items have to add up to the grand total, so the discount is calculated from it
+            $discount = $orderOrInvoice->getGrandTotal() - $itemsTotal - $orderOrInvoice->getShippingInclTax();
+
             $items[] = $this->getBasketItem(
-              'discount',
+                'discount',
                 $name,
-                $orderOrInvoice->getDiscountAmount(),
+                $discount,
                 $currency,
                 1,
                 $taxRate
@@ -301,15 +307,19 @@ abstract class Base extends ServerToServerPayment
             [ // Nested array is strange here, but it doesn't work without it
                 'shoppingBasketAmount' => $this->apiHelper->formatAmount($orderOrInvoice->getGrandTotal(), $currency),
                 'items' => $items,
-                'vats' => [
-                    [ // Nested array is strange here, but it doesn't work without it
-                        'netAmount' => $this->apiHelper->formatAmount($netAmount, $currency),
-                        'taxAmount' => $this->apiHelper->formatAmount($taxAmount, $currency),
-                        'taxRate' => $taxRate,
-                    ]
-                ],
             ]
         ];
+
+        // Ratepay rejects vats with tax rate and tax amount 0, so they are only sent for orders with tax
+        if ($taxAmount > 0) {
+            $shoppingBasket[0]['vats'] = [
+                [ // Nested array is strange here, but it doesn't work without it
+                    'netAmount' => $this->apiHelper->formatAmount($netAmount, $currency),
+                    'taxAmount' => $this->apiHelper->formatAmount($taxAmount, $currency),
+                    'taxRate' => $taxRate,
+                ]
+            ];
+        }
         return $shoppingBasket;
     }
 
@@ -401,7 +411,7 @@ abstract class Base extends ServerToServerPayment
     {
         $dfpSessionToken = $this->customerSession->getComputopRatePayDeviceIdentToken();
         if (empty($dfpSessionToken)) {
-            $dfpSessionToken = $this->createToken($this->customerSession->getSessionId());
+            $dfpSessionToken = $this->createToken();
             $this->customerSession->setComputopRatePayDeviceIdentToken($dfpSessionToken);
         }
         return $dfpSessionToken;
@@ -410,11 +420,11 @@ abstract class Base extends ServerToServerPayment
     /**
      * Creates unique token.
      *
-     * @param $uniqueIdentifier
+     * @return string
      */
-    protected function createToken($uniqueIdentifier)
+    protected function createToken()
     {
-        return md5($this->getSnippetId() . '_' . $uniqueIdentifier . '_' . microtime());
+        return bin2hex(random_bytes(16));
     }
 
     /**

@@ -44,9 +44,7 @@ class Payment extends Base
      */
     public function getTransactionId($digitCount = 12)
     {
-        mt_srand(intval(microtime(true) * 1000000));
-
-        $transID = (string)mt_rand();
+        $transID = (string)random_int(1, 2147483647);
         // y: 2 digits for year
         // m: 2 digits for month
         // d: 2 digits for day of month
@@ -68,8 +66,7 @@ class Payment extends Base
      */
     public function getRequestId()
     {
-        mt_srand(intval(microtime(true) * 1000000));
-        $reqID = (string)mt_rand();
+        $reqID = (string)random_int(1, 2147483647);
         $reqID .= date('yzGis');
         return $reqID;
     }

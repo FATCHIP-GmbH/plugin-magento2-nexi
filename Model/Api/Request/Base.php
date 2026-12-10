@@ -285,7 +285,7 @@ class Base
             $this->getParameter("Currency", ""),
         ];
         $hashString = implode("*", $hashParts);
-        $secret = $this->paymentHelper->getConfigParam('mac', 'global', 'computop_general', $this->storeCode);
+        $secret = $this->encryptionHelper->getMacKey($this->storeCode);
 
         return hash_hmac('sha256', $hashString, $secret);
     }
@@ -302,13 +302,20 @@ class Base
             $params = $this->getParameters();
         }
 
+        // Computop uses "&" as separator in the Data string, so it can't be transmitted as part of a value
+        foreach ($params as $key => $value) {
+            if (is_string($value)) {
+                $params[$key] = str_replace('&', '', $value);
+            }
+        }
+
         $dataQuery = urldecode(http_build_query($params));
         $length = mb_strlen($dataQuery);
 
         return [
             'MerchantID' => $this->getParameter('MerchantID'),
             'Len' => $length,
-            'Data' => $this->encryptionHelper->encrypt($dataQuery, $length, $this->paymentHelper->getConfigParam('password', 'global', 'computop_general', $this->storeCode))
+            'Data' => $this->encryptionHelper->encrypt($dataQuery, $length, $this->encryptionHelper->getPassword($this->storeCode))
         ];
     }
 
@@ -354,7 +361,7 @@ class Base
         if (!empty($responseBody)) {
             parse_str($responseBody, $parsedResponse);
             if (isset($parsedResponse['Data']) && isset($parsedResponse['Len'])) {
-                $response = $this->encryptionHelper->decrypt($parsedResponse['Data'], $parsedResponse['Len'], $this->paymentHelper->getConfigParam('password', 'global', 'computop_general', $this->storeCode));;
+                $response = $this->encryptionHelper->decrypt($parsedResponse['Data'], $parsedResponse['Len'], $this->encryptionHelper->getPassword($this->storeCode));;
             } elseif (isset($parsedResponse['mid'])) { // not encrypted? this is the case with PPE paypalComplete call
                 $response = $parsedResponse;
             }

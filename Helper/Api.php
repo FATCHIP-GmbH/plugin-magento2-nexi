@@ -166,6 +166,19 @@ class Api extends Base
     }
 
     /**
+     * Checks if the RefNr was generated for the given quote (see BaseMethod::getTemporaryRefNr())
+     *
+     * @param  string $refNr
+     * @param  int    $quoteId
+     * @return bool
+     */
+    public function isTemporaryRefNrOfQuote($refNr, $quoteId)
+    {
+        $refNr = $this->removePrefixSuffix((string)$refNr);
+        return preg_match('/^'.preg_quote(ComputopConfig::QUOTE_REFNR_PREFIX.$quoteId, '/').'\d{6}$/', $refNr) === 1;
+    }
+
+    /**
      * Check if given response has a success response
      *
      * @param  array $response

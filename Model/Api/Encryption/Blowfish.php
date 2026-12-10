@@ -169,7 +169,9 @@ class Blowfish extends Base
             $password = $this->getPasswordFromConfig();
         }
 
-        if (mb_strlen($password) <= 0) $password = ' ';
+        if (mb_strlen((string)$password) <= 0) {
+            throw new \Exception('No encryption password configured');
+        }
         if (mb_strlen($plaintext) != $len) {
             #echo 'Length mismatch. The parameter len differs from actual length.';
             return false;
@@ -193,7 +195,13 @@ class Blowfish extends Base
             $password = $this->getPasswordFromConfig();
         }
 
-        if (mb_strlen($password) <= 0) $password = ' ';
+        if (mb_strlen((string)$password) <= 0) {
+            throw new \Exception('No encryption password configured');
+        }
+        if (strlen((string)$cipher) % 16 !== 0) { // Blowfish works with blocks of 8 bytes = 16 hex characters
+            return [];
+        }
+
         # converts hex to bin
         $cipher = pack('H' . strlen($cipher ?? ''), $cipher);
         if ($len > strlen($cipher)) {

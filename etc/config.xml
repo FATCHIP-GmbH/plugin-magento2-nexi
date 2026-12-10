@@ -291,6 +291,7 @@
             </computop_ratepay_directdebit>
             <computop_przelewy24>
                 <service>direct</service>
+                <test_mode>0</test_mode>
             </computop_przelewy24>
         </computop_payment>
     </default>

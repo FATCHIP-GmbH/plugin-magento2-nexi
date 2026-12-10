@@ -7,6 +7,6 @@ $validationError = $block->validateRefNrExtensions();
 ?>
 <?php if (!empty($validationError)): ?>
 <span style="color: #dc3545;">
-    <?php echo $validationError; ?>
+    <?php echo $block->escapeHtml($validationError); ?>
 </span>
 <?php endif; ?>

@@ -42,6 +42,11 @@ class Failure extends \Magento\Framework\App\Action\Action implements CsrfAwareA
     protected $apiLog;
 
     /**
+     * @var \Fatchip\Nexi\Helper\Api
+     */
+    protected $apiHelper;
+
+    /**
      * Constructor
      *
      * @param \Magento\Framework\App\Action\Context           $context
@@ -50,6 +55,7 @@ class Failure extends \Magento\Framework\App\Action\Action implements CsrfAwareA
      * @param \Magento\Framework\Url                          $urlBuilder
      * @param \Fatchip\Nexi\Helper\Encryption             $encryptionHelper
      * @param \Fatchip\Nexi\Model\ResourceModel\ApiLog    $apiLog
+     * @param \Fatchip\Nexi\Helper\Api                    $apiHelper
      */
     public function __construct(
         \Magento\Framework\App\Action\Context $context,
@@ -57,7 +63,8 @@ class Failure extends \Magento\Framework\App\Action\Action implements CsrfAwareA
         \Magento\Sales\Model\OrderFactory $orderFactory,
         \Magento\Framework\Url $urlBuilder,
         \Fatchip\Nexi\Helper\Encryption $encryptionHelper,
-        \Fatchip\Nexi\Model\ResourceModel\ApiLog $apiLog
+        \Fatchip\Nexi\Model\ResourceModel\ApiLog $apiLog,
+        \Fatchip\Nexi\Helper\Api $apiHelper
     ) {
         parent::__construct($context);
         $this->checkoutSession = $checkoutSession;
@@ -65,6 +72,7 @@ class Failure extends \Magento\Framework\App\Action\Action implements CsrfAwareA
         $this->urlBuilder = $urlBuilder;
         $this->encryptionHelper = $encryptionHelper;
         $this->apiLog = $apiLog;
+        $this->apiHelper = $apiHelper;
     }
 
     /**
@@ -109,6 +117,32 @@ class Failure extends \Magento\Framework\App\Action\Action implements CsrfAwareA
     }
 
     /**
+     * Checks if the order may be canceled
+     * A response with MAC has to be valid, has to belong to the order and must not have a success status,
+     * without MAC (e.g. back link) the customer has to be redirected to Computop in this session before
+     * and the url has to contain the token of this session
+     *
+     * @param  \Magento\Sales\Model\Order $order
+     * @param  array|false                $response
+     * @return bool
+     */
+    protected function isCancelAllowed($order, $response)
+    {
+        if (!empty($response['MAC'])) {
+            if ($this->encryptionHelper->isResponseMacValid($response) === false || $this->apiHelper->isSuccessStatus($response) === true) {
+                return false;
+            }
+            // computop_transid is set before the redirect, last_trans_id is used in creditcard silent mode
+            return in_array($response['TransID'] ?? '', [$order->getComputopTransid(), $order->getPayment()->getLastTransId()], true);
+        }
+        $token = (string)$this->checkoutSession->getComputopReturnToken();
+        if (empty($this->checkoutSession->getComputopCustomerIsRedirected()) || $token === '') {
+            return false;
+        }
+        return hash_equals($token, (string)$this->getRequest()->getParam('ct'));
+    }
+
+    /**
      * @return mixed
      */
     public function execute()
@@ -131,7 +165,7 @@ class Failure extends \Magento\Framework\App\Action\Action implements CsrfAwareA
                     $this->handleOrder($order);
 
                     $methodInstance = $order->getPayment()->getMethodInstance();
-                    if ($methodInstance instanceof BaseMethod && $methodInstance->isCancelationNeededOnFailure() === true) {
+                    if ($methodInstance instanceof BaseMethod && $methodInstance->isCancelationNeededOnFailure() === true && $this->isCancelAllowed($order, $response) === true) {
                         $order->cancel()->save();
                         $this->checkoutSession->restoreQuote();
                         $this->checkoutSession
@@ -149,7 +183,7 @@ class Failure extends \Magento\Framework\App\Action\Action implements CsrfAwareA
             $this->messageManager->addExceptionMessage($e, __('Error while canceling the payment'));
         }
 
-        if (!empty($response['Description'])) {
+        if (!empty($response['Description']) && $this->encryptionHelper->isResponseMacValid($response) === true) {
             $this->messageManager->addErrorMessage('An error occured during the Checkout: '.$response['Description']);
         }
 

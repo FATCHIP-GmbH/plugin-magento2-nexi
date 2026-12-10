@@ -41,6 +41,9 @@ abstract class Base
         $result = [];
         foreach ($splitArray as $text) {
             $split = explode("=", $text, 2); // Limit 2 is important to not truncate values with a legit "=" in it
+            if (count($split) < 2) { // no key/value pair, e.g. data decrypted with a wrong password
+                continue;
+            }
             $result[$split[0]] = $split[1];
         }
         return $result;
