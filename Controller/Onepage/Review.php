@@ -77,7 +77,7 @@ class Review extends \Magento\Framework\App\Action\Action
         $pageObject = $this->pageFactory->create();
 
         $selectedShippingMethod = $this->getRequest()->getParam('shipping_method');
-        if ($selectedShippingMethod) {
+        if ($selectedShippingMethod && $this->getRequest()->isPost()) { // form is sent via POST, the form key is validated by Magento
             $this->updateShippingMethod($selectedShippingMethod);
         }
 

@@ -364,4 +364,12 @@
     <type name="Magento\Quote\Model\CustomerManagement">
         <plugin name="computop_payment_skip_addresses_validate" type="Fatchip\Nexi\Plugin\CustomerManagementPlugin" sortOrder="5"/>
     </type>
+    <type name="Magento\Config\Model\Config\TypePool">
+        <arguments>
+            <argument name="sensitive" xsi:type="array">
+                <item name="computop_general/global/mac" xsi:type="string">1</item>
+                <item name="computop_general/global/password" xsi:type="string">1</item>
+            </argument>
+        </arguments>
+    </type>
 </config>

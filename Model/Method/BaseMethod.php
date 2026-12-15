@@ -344,7 +344,7 @@ abstract class BaseMethod extends Adapter
      */
     public function getFailureUrl()
     {
-        return $this->urlBuilder->getUrl(ComputopConfig::ROUTE_NAME.'/onepage/failure');
+        return $this->urlBuilder->getUrl(ComputopConfig::ROUTE_NAME.'/onepage/failure', ['ct' => $this->getReturnToken()]);
     }
 
     /**
@@ -354,7 +354,23 @@ abstract class BaseMethod extends Adapter
      */
     public function getCancelUrl()
     {
-        return $this->urlBuilder->getUrl(ComputopConfig::ROUTE_NAME.'/onepage/cancel');
+        return $this->urlBuilder->getUrl(ComputopConfig::ROUTE_NAME.'/onepage/cancel', ['ct' => $this->getReturnToken()]);
+    }
+
+    /**
+     * Returns the token for the failure and cancel url
+     * It is checked when the customer returns without encrypted response data (e.g. back link)
+     *
+     * @return string
+     */
+    public function getReturnToken()
+    {
+        $token = $this->checkoutSession->getComputopReturnToken();
+        if (empty($token)) {
+            $token = bin2hex(random_bytes(16));
+            $this->checkoutSession->setComputopReturnToken($token);
+        }
+        return $token;
     }
 
     /**

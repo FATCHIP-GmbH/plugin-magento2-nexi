@@ -1,5 +1,17 @@
 # Changelog - nexi Paygate for Magento 2
 
+### Unreleased
+* Improved validation of returns and notifications, a configured HMAC key is now required
+* HMAC key and encryption password are now stored encrypted, existing values are converted by setup:upgrade
+* Added test mode option for Przelewy24 direct mode (default: off), test systems have to enable it
+* Added order comment when a payment is received for a canceled order
+* Removed unused route nexi/onepage/notify
+* Improved output escaping in templates
+* Prevented multiple submits of the order review page, a repeated submit now leads to the success page
+* Fixed Ratepay orders without tax, the VAT information is now only sent for orders with tax
+* Fixed Ratepay basket amount for discounts that are applied on prices excluding tax
+* After the update setup:upgrade and setup:di:compile are required
+
 ### 1.0.6
 Released 2026-08-05
 * Changed order handling with browser back/forward buttons

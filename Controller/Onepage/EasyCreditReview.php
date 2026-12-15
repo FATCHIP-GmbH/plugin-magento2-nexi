@@ -4,6 +4,9 @@ namespace Fatchip\Nexi\Controller\Onepage;
 
 use Fatchip\Nexi\Model\Api\Request\GetEasyCreditInfo;
 use Fatchip\Nexi\Model\ComputopConfig;
+use Magento\Framework\Controller\ResultFactory;
+use Magento\Framework\Controller\Result\Redirect as CoreRedirect;
+use Magento\Framework\Exception\LocalizedException;
 
 class EasyCreditReview extends Review
 {
@@ -69,7 +72,16 @@ class EasyCreditReview extends Review
         }
 
         if (empty($this->checkoutSession->getComputopEasyCreditInfo())) {
-            $info = $this->getEasyCreditInfo->sendRequest($this->checkoutSession->getQuote()->getPayment(), $this->checkoutSession->getComputopNoOrderRedirectResponse());
+            try {
+                $info = $this->getEasyCreditInfo->sendRequest($this->checkoutSession->getQuote()->getPayment(), $this->checkoutSession->getComputopNoOrderRedirectResponse());
+            } catch (LocalizedException $e) {
+                $this->messageManager->addErrorMessage($e->getMessage());
+                $info = [];
+            } catch (\Exception $e) {
+                $this->messageManager->addErrorMessage(__('The financing information could not be loaded. Please try again or choose another payment method.'));
+                $info = [];
+            }
+
             if (empty($info['Status']) || $info['Status'] != 'AUTHORIZE_REQUEST' || empty($info['financing'])) {
                 /** @var CoreRedirect $resultRedirect */
                 $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);

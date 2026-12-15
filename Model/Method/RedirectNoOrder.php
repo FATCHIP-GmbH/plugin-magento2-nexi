@@ -79,6 +79,7 @@ abstract class RedirectNoOrder extends RedirectPayment
     public function getAuthRequestFromQuote()
     {
         $request = $this->authRequest->generateRequestFromQuote($this->checkoutSession->getQuote(), $this, true, true);
+        $this->checkoutSession->setComputopNoOrderTransId($this->authRequest->getParameter('TransID')); // needed to check the response when the customer returns
         $url = $this->authRequest->getFullApiEndpoint($this->getApiEndpoint())."?".http_build_query($request);
         return $url;
     }

@@ -33,6 +33,11 @@ class Returned extends \Magento\Framework\App\Action\Action implements CsrfAware
     protected $encryptionHelper;
 
     /**
+     * @var \Fatchip\Nexi\Model\Api\Request\Inquire
+     */
+    protected $inquireRequest;
+
+    /**
      * Constructor
      *
      * @param \Magento\Framework\App\Action\Context           $context
@@ -40,19 +45,22 @@ class Returned extends \Magento\Framework\App\Action\Action implements CsrfAware
      * @param \Fatchip\Nexi\Model\ResourceModel\ApiLog        $apiLog
      * @param \Fatchip\Nexi\Helper\Encryption                 $encryptionHelper
      * @param \Magento\Quote\Api\CartRepositoryInterface      $quoteRepository
+     * @param \Fatchip\Nexi\Model\Api\Request\Inquire         $inquireRequest
      */
     public function __construct(
         \Magento\Framework\App\Action\Context $context,
         \Magento\Checkout\Model\Session $checkoutSession,
         \Fatchip\Nexi\Model\ResourceModel\ApiLog $apiLog,
         \Fatchip\Nexi\Helper\Encryption $encryptionHelper,
-        \Magento\Quote\Api\CartRepositoryInterface $quoteRepository
+        \Magento\Quote\Api\CartRepositoryInterface $quoteRepository,
+        \Fatchip\Nexi\Model\Api\Request\Inquire $inquireRequest
     ) {
         parent::__construct($context);
         $this->checkoutSession = $checkoutSession;
         $this->apiLog = $apiLog;
         $this->encryptionHelper = $encryptionHelper;
         $this->quoteRepository = $quoteRepository;
+        $this->inquireRequest = $inquireRequest;
     }
 
     /**
@@ -100,6 +108,55 @@ class Returned extends \Magento\Framework\App\Action\Action implements CsrfAware
     }
 
     /**
+     * Checks the MAC of the response
+     * Some payment methods (e.g. Amazon Pay) don't send a MAC to URLSuccess, in that case the payment status is requested from Computop
+     *
+     * @param  array $response
+     * @return bool
+     */
+    protected function isResponseConfirmed($response)
+    {
+        if ($this->encryptionHelper->isResponseMacValid($response) === true) {
+            return true;
+        }
+
+        if (!empty($response['MAC']) || empty($response['PayID']) || empty($response['TransID'])) {
+            return false;
+        }
+
+        try {
+            $inquireResponse = $this->inquireRequest->getPaymentStatus($response['PayID'], $response['TransID']);
+        } catch (\Exception $e) {
+            return false;
+        }
+        if (empty($inquireResponse['PayID']) || $inquireResponse['PayID'] !== $response['PayID'] || ($inquireResponse['TransID'] ?? '') !== $response['TransID']) {
+            return false;
+        }
+        // Code only shows that the inquire was successful, the status of the payment is in LastStatus
+        return in_array($inquireResponse['LastStatus'] ?? '', ['OK', 'AUTHORIZED'], true);
+    }
+
+    /**
+     * Checks if the TransID of the response belongs to the payment of the current checkout
+     *
+     * @param  \Magento\Sales\Model\Order\Payment|\Magento\Quote\Model\Quote\Payment $payment
+     * @param  array $response
+     * @return bool
+     */
+    protected function isResponseForCurrentPayment($payment, $response)
+    {
+        if (empty($response['TransID'])) {
+            return false;
+        }
+
+        if ($payment instanceof \Magento\Sales\Model\Order\Payment) {
+            // computop_transid is set before the redirect, last_trans_id is used in creditcard silent mode
+            return in_array($response['TransID'], [$payment->getOrder()->getComputopTransid(), $payment->getLastTransId()], true);
+        }
+        return $response['TransID'] === $this->checkoutSession->getComputopNoOrderTransId();
+    }
+
+    /**
      * @param Order $order
      */
     protected function deactivateOrderQuote(Order $order)
@@ -141,6 +198,10 @@ class Returned extends \Magento\Framework\App\Action\Action implements CsrfAware
 
         $payment = $this->getPayment();
         if (!$payment->getMethod()) { // order process probably was canceled because of fraud prevention in \Fatchip\Nexi\Observer\CancelOrderProcess
+            return $this->redirectToCart();
+        }
+
+        if ($this->isResponseForCurrentPayment($payment, $response) === false || $this->isResponseConfirmed($response) === false) {
             return $this->redirectToCart();
         }
         $methodInstance = $payment->getMethodInstance();

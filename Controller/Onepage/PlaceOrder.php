@@ -4,11 +4,12 @@ namespace Fatchip\Nexi\Controller\Onepage;
 
 use Magento\Checkout\Model\Type\Onepage;
 use Magento\Customer\Model\Group;
+use Magento\Framework\App\Action\HttpPostActionInterface;
 
 /**
  * Controller for creating the PaypalExpress orders
  */
-class PlaceOrder extends \Magento\Framework\App\Action\Action
+class PlaceOrder extends \Magento\Framework\App\Action\Action implements HttpPostActionInterface
 {
     /**
      * @var \Magento\Checkout\Api\AgreementsValidatorInterface
@@ -79,6 +80,16 @@ class PlaceOrder extends \Magento\Framework\App\Action\Action
     {
         $quote = $this->checkoutSession->getQuote();
 
+        if (!$quote->getId() || !$quote->getIsActive() || !$quote->getPayment()->getMethod()) {
+            // The order was already placed by a previous request of the same session
+            if ($this->checkoutSession->getLastRealOrderId()) {
+                $this->_redirect('checkout/onepage/success');
+                return;
+            }
+            $this->_redirect('checkout/cart');
+            return;
+        }
+
         $methodInstance = $quote->getPayment()->getMethodInstance();
 
         if ($this->isValidationRequired() &&
@@ -118,6 +129,7 @@ class PlaceOrder extends \Magento\Framework\App\Action\Action
                 __('We can\'t place the order.')
             );
             $this->_redirect($methodInstance->getReviewPath());
+            return;
         }
 
         // Processing shouldn't land here, an error occured if it does - so redirect to cart instead of showing a white page

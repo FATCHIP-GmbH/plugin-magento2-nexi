@@ -89,7 +89,12 @@ class Index extends \Magento\Framework\App\Action\Action implements CsrfAwareAct
         $content = 'ERROR'; // default
         if (!empty($this->getRequest()->getParam('Data') && !empty($this->getRequest()->getParam('Len')))) {
             $response = $this->encryptionHelper->decrypt($this->getRequest()->getParam('Data'), $this->getRequest()->getParam('Len'));
+            if ($this->encryptionHelper->isResponseMacValid($response) === false) {
+                $resultRaw->setContents($content);
+                return $resultRaw;
+            }
             $this->apiLog->addApiLogEntry('NOTIFY', $response);
+
             $params = [
                 'response' => $response,
             ];
@@ -97,8 +102,10 @@ class Index extends \Magento\Framework\App\Action\Action implements CsrfAwareAct
             if (!empty($response['TransID'])) {
                 $order = $this->orderHelper->getOrderByTransId($response['TransID']);
 
-                if (!empty($order)) {
+                if (!empty($order) && $this->orderHelper->isNotifyApplicable($order) === true) {
                     $params['order'] = $order;
+                } elseif (!empty($order)) {
+                    $this->orderHelper->addPaymentAfterCancelComment($order, $response);
                 }
             }
 

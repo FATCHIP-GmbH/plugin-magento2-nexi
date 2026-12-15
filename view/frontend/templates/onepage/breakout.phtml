@@ -1,6 +1,6 @@
 <script>
     <?php if($this->isIframeMode() === true): ?>
-        window.top.location.href = "<?php echo $this->getBreakoutUrl(); ?>?Len=<?php echo $this->getLenParam(); ?>&Data=<?php echo $this->getDataParam(); ?>";
+        window.top.location.href = "<?php echo $this->getBreakoutUrl(); ?>?Len=<?php echo $this->escapeJs(rawurlencode($this->getLenParam())); ?>&Data=<?php echo $this->escapeJs(rawurlencode($this->getDataParam())); ?>";
     <?php else: ?>
         var form = document.createElement("form");
         form.setAttribute('method',"post");
@@ -9,12 +9,12 @@
         var len = document.createElement("input");
         len.setAttribute('type',"hidden");
         len.setAttribute('name',"Len");
-        len.setAttribute('value',"<?php echo $this->getLenParam(); ?>");
+        len.setAttribute('value',"<?php echo $this->escapeJs($this->getLenParam()); ?>");
 
         var data = document.createElement("input");
         data.setAttribute('type',"hidden");
         data.setAttribute('name',"Data");
-        data.setAttribute('value',"<?php echo $this->getDataParam(); ?>");
+        data.setAttribute('value',"<?php echo $this->escapeJs($this->getDataParam()); ?>");
 
         form.appendChild(len);
         form.appendChild(data);

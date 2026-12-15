@@ -1,4 +1,4 @@
-<div id="<?php echo $this->getButtonId(); ?>"></div>
+<div id="<?php echo $block->escapeHtmlAttr($block->getButtonId()); ?>"></div>
 
 <script>
     var ctPayPalAttempts = 0;
@@ -6,7 +6,7 @@
     function loadPayPalScript() {
         if (window.paypalJsLoaded === undefined || window.paypalJsLoaded !== true) {
             require(['jquery'], function($) {
-                $("body").append("<script type=\"text/javascript\" src=\"<?php echo $this->getJavascriptUrl(); ?>\" data-partner-attribution-id=\"<?php echo $this->getPartnerAttributionId(); ?>\"><\/script>");
+                $("body").append("<script type=\"text/javascript\" src=\"<?php echo $block->escapeJs($block->escapeHtmlAttr($block->getJavascriptUrl())); ?>\" data-partner-attribution-id=\"<?php echo $block->escapeJs($block->escapeHtmlAttr($block->getPartnerAttributionId())); ?>\"><\/script>");
             });
             window.paypalJsLoaded = true;
         }
@@ -33,15 +33,15 @@
             return;
         }
 
-        let mid = "<?php echo $this->getMerchantId(); ?>";
-        var ppeLen = "<?php echo $this->getLenParam(); ?>";
-        var ppeData = "<?php echo $this->getDataParam(); ?>";
-        var quoteId = "<?php echo $this->getQuoteId(); ?>";
+        let mid = "<?php echo $block->escapeJs($block->getMerchantId()); ?>";
+        var ppeLen = "<?php echo $block->escapeJs($block->getLenParam()); ?>";
+        var ppeData = "<?php echo $block->escapeJs($block->getDataParam()); ?>";
+        var quoteId = "<?php echo $block->escapeJs($block->getQuoteId()); ?>";
         if (window.checkoutConfig === undefined) {
             window.checkoutConfig = {};
         }
         if (window.checkoutConfig.storeCode === undefined) {
-            window.checkoutConfig.storeCode = '<?php echo $this->getStoreCode(); ?>';
+            window.checkoutConfig.storeCode = '<?php echo $block->escapeJs($block->getStoreCode()); ?>';
         }
         let payid;
 
@@ -112,5 +112,5 @@
         }
     }
 
-    checkForPaypalObject('<?php echo $this->getButtonId(); ?>');
+    checkForPaypalObject('<?php echo $block->escapeJs($block->getButtonId()); ?>');
 </script>

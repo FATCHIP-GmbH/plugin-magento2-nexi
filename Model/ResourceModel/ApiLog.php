@@ -19,7 +19,14 @@ class ApiLog extends \Magento\Framework\Model\ResourceModel\Db\AbstractDb
      *
      * @var array
      */
-    protected $maskFields = [];
+    protected $maskFields = [
+        'IBAN',
+        'BIC',
+        'AccOwner',
+        'AccBank',
+        'DateOfBirth',
+        'Phone',
+    ];
 
     /**
      * Initialize connection and table

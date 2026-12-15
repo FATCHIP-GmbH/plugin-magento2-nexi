@@ -212,7 +212,9 @@ class Przelewy24 extends RedirectPayment
             }
         } else { // Direct mode
             $params['Articlelist'] = $this->apiHelper->encodeArray($this->getItemList($order));
-            $params['OrderDesc'] = 'test:0000';
+            if ((bool)$this->getPaymentConfigParam('test_mode') === true) {
+                $params['OrderDesc'] = 'test:0000';
+            }
         }
 
         return $params;

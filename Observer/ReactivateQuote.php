@@ -77,8 +77,24 @@ class ReactivateQuote implements ObserverInterface
             return;
         }
 
-        $this->reactivateQuote($order);
+        if ($this->isPaymentPending($order) === true) {
+            $this->reactivateQuote($order);
+        }
         $this->clearFlag();
+    }
+
+    /**
+     * The quote is only reactivated as long as the order is not paid or canceled
+     *
+     * @param  OrderInterface $order
+     * @return bool
+     */
+    protected function isPaymentPending(OrderInterface $order)
+    {
+        if (!in_array($order->getState(), [Order::STATE_NEW, Order::STATE_PENDING_PAYMENT], true)) {
+            return false;
+        }
+        return !$order->hasInvoices();
     }
 
     /**

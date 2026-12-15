@@ -73,6 +73,11 @@ class AES extends Base
         // Use OpenSSl Encryption method to determin IV-length
         $iv_length = openssl_cipher_iv_length($cipher) * 2; // Multiplied by 2 because Data is HEX-encoded, 32 (16 * 2) for AES
 
+        // Data has to be "<IV as hex>-<encrypted data as hex>", the total length is odd because of the "-"
+        if (preg_match('/^[0-9a-fA-F]{'.$iv_length.'}-[0-9a-fA-F]+$/', (string)$data) !== 1 || strlen($data) % 2 === 0) {
+            return [];
+        }
+
         // Extract IV from beginning of Data
         $iv = mb_substr($data, 0, $iv_length);
 
@@ -82,6 +87,9 @@ class AES extends Base
         // Use openssl_decrypt() function to decrypt the data
         $options = OPENSSL_RAW_DATA;
         $decrypted = openssl_decrypt(hex2bin($encrypted), $cipher, $password, $options, hex2bin($iv));
+        if ($decrypted === false) {
+            return [];
+        }
         $decryptedArray = $this->ctSplit($decrypted);
         return $decryptedArray;
     }
